@@ -1,8 +1,13 @@
 {
   "name": "starfall-arena",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "Lab 4: WebGL multiplayer crystal collection arena",
-  "scripts": {"start": "node server.js", "test": "node --test tests/server.test.js"},
-  "engines": {"node": ">=22"}
+  "description": "Lab 4: Galactic Showdown, WebGL multiplayer space arena",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/server.test.js tests/mechanics.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
 }

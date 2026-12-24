@@ -1,68 +1,179 @@
-# Starfall Arena
-**Lab 4 — In-Browser Graphics & Multiplayer Loop**
+# Starfall Arena: Galactic Showdown
 
-Starfall Arena is an original multiplayer browser game. Each player pilots a spacecraft around a shared arena, collects glowing energy crystals, and competes for the highest score in a 60-second round. The same server controls the positions, crystals, scoring, and time for every player in a room. Up to eight players may join.
+Laboratory 4 — In-Browser Graphics and Multiplayer Loop
 
-## Lab requirements
-| Requirement | Implementation |
+## Overview
+
+Starfall Arena: Galactic Showdown is a real-time multiplayer browser game in which pilots compete for crystals and points, fight rival spacecraft, and react to changing arena conditions. Players can compete individually in Crystal Rush or cooperate in Team Battle. Each room accommodates up to eight players using a WebGL-enabled desktop browser.
+
+The application demonstrates in-browser graphics rendering, a client-server architecture, and a server-authoritative multiplayer game loop. It uses native WebGL 1.0 and a Node.js HTTP server. No third-party npm packages or database are required.
+
+## Game Modes
+
+| Mode | Objective |
 | --- | --- |
-| In-browser graphics | Native WebGL 1.0; vertex and fragment shaders, vertex buffers and triangle rendering in `public/game.js`. |
-| Multiplayer connections | Node.js HTTP server, room codes, independent client sessions, and Server-Sent Events (SSE). |
-| Multiplayer loop | Server updates movement and checks collection every 50 ms (20 Hz); browser animation uses requestAnimationFrame and interpolates positions. |
-| Synchronous gameplay | Players receive shared snapshots including positions, crystals, scores, phase and remaining time. |
-| Cross-platform | Modern WebGL-enabled desktop browser; Node.js only on the host if running locally. |
-| Video demo and GitHub URL | Group must record the actual demonstration, upload the code and video, and submit the two links to MOLE. |
+| Crystal Rush | Achieve the highest individual score through crystal collection, combat, and dash attacks. |
+| Team Battle | Compete as Blue or Red team. The team with the highest combined score wins. Friendly fire and friendly ramming are disabled. Requires at least two players. |
 
-## Quick start (host)
-Install Node.js 22 or newer (LTS) from https://nodejs.org/en/download.
-Extract the ZIP, open a terminal **inside this folder** (where package.json lives), and run:
+The host can choose a round duration of 60, 90, or 120 seconds. All players must ready up before the three-second launch countdown begins. Team assignments alternate among players to keep team sizes balanced.
 
-```bash
-node -v
-npm start
+## Gameplay
+
+| Mechanic | Description |
+| --- | --- |
+| Gold crystal | Awards 1 point. |
+| Rare purple crystal | Awards 3 points. |
+| Nova crystal | Appears during a random event; awards 10 points before multipliers. |
+| Laser combat | Hold J to fire in the current movement or facing direction. A hit deals 25 HP; an elimination awards 5 points. |
+| Health and respawn | Each player has 100 HP, respawns three seconds after elimination, and receives brief spawn protection. |
+| Dash | Press Space for a short burst of speed. Cooldown is four seconds. |
+| Ram | Dashing into a rival transfers up to two of their points and briefly stuns them. |
+| Shield | A green power-up blocks one hit within ten seconds. |
+| Double score | A blue power-up doubles crystal points for seven seconds. |
+| Comets | Moving hazards deduct one point, deal 20 HP, and briefly stun unprotected players. |
+| Final rush | Crystal points double during the final 15 seconds; the blue boost stacks for a maximum 4x multiplier. |
+| Arena events | Crystal shower, Nova crystal, and wormholes appear in randomized order during a round. |
+| Ship selection | Scout, Interceptor, or Guardian. Appearances are cosmetic; all have the same abilities. |
+
+### Controls
+
+| Key | Action |
+| --- | --- |
+| W / Up Arrow | Move up |
+| S / Down Arrow | Move down |
+| A / Left Arrow | Move left |
+| D / Right Arrow | Move right |
+| J | Hold to fire lasers |
+| Space | Dash |
+
+## Installation and Gameplay
+
+1. Install Node.js 22 or newer from [nodejs.org](https://nodejs.org/en/download).
+2. Clone the repository or download and extract its ZIP.
+3. Open a terminal in the project root, where `package.json` is located.
+4. Start the server:
+
+   ```bash
+   npm start
+   ```
+
+5. Open [http://localhost:3000](http://localhost:3000) in Chrome or Edge.
+6. Enter a name, select a ship, and leave the room code blank to create a room.
+7. Other players connect to the same server and enter the generated room code.
+8. The host chooses the mode and duration, then clicks Apply settings.
+9. Every player clicks Ready. The host clicks Start round.
+10. Play using the keyboard controls. At the end of the match, all players ready up again to replay.
+
+Only the computer hosting the server needs Node.js. Keep the terminal open while playing.
+
+### Local Network Multiplayer
+
+Connect all devices to the same trusted Wi-Fi network. The host runs `npm start` and shares the LAN URL printed in the terminal. On macOS, `ipconfig getifaddr en0` is one way to find the active Wi-Fi address; Windows hosts can use `ipconfig`.
+
+For example, if the host IP is 192.168.1.25, other players open `http://192.168.1.25:3000`. Replace it with the actual host IP. Do not share localhost: it refers to the computer on which the browser runs.
+
+### Online Multiplayer
+
+Deploy the GitHub repository to a Node.js web service supporting persistent SSE connections, such as Render. Use the following settings:
+
+| Setting | Value |
+| --- | --- |
+| Runtime | Node.js |
+| Root directory | Repository root |
+| Build command | `npm ci` |
+| Start command | `npm start` |
+| Host | `0.0.0.0` |
+| Port | Platform's PORT environment variable (3000 locally) |
+
+Use a single service instance. Everyone must visit the same deployed URL. GitHub Pages alone cannot execute the server.
+
+## Technology Stack
+
+| Technology | Use |
+| --- | --- |
+| HTML5 and CSS3 | Lobby, game interface, leaderboard and responsive layout |
+| JavaScript | Player controls, graphics, networking, and interface updates |
+| Native WebGL 1.0 | GPU-accelerated rendering |
+| GLSL | Vertex and fragment shaders |
+| Node.js | HTTP server, rooms, sessions, combat and multiplayer simulation |
+| HTTP and JSON | Player commands and API responses |
+| Server-Sent Events (SSE) | Persistent game-state updates to every client |
+| Node.js Test Runner | Unit and server integration testing |
+
+## System Architecture
+
+```mermaid
+flowchart LR
+  A["Browser player A"] -->|HTTP input| S["Node.js server"]
+  B["Browser player B"] -->|HTTP input| S
+  C["Browser player C"] -->|HTTP input| S
+  S -->|SSE snapshots| A
+  S -->|SSE snapshots| B
+  S -->|SSE snapshots| C
+  S <--> G["Authoritative game state"]
 ```
 
-Open http://localhost:3000 in Chrome, Edge, or another WebGL-enabled desktop browser.
+The browser obtains a native WebGL context through `canvas.getContext('webgl')`. It compiles vertex and fragment shaders and renders spacecraft, laser projectiles, crystals, hazards, portals, and the background grid using vertex buffers and triangle geometry. The animation loop uses `requestAnimationFrame()` and interpolates player positions between server snapshots.
 
-No dependencies, database, API keys, accounts, paid software or npm install are necessary for local play. Keep the terminal open. See [SETUP_GUIDE.md](SETUP_GUIDE.md) for detailed Mac, Windows, local network, remote deployment, GitHub, troubleshooting and demo instructions.
+The Node.js server updates the game at a target rate of 20 Hz (every 50 milliseconds). The simulation processes inputs, movement, projectiles, collisions, health, scoring, respawning, timed abilities, events, and match results. Clients send input through HTTP and receive game state through an EventSource stream. The server controls scoring and health instead of accepting client-reported results.
 
-## Controls
-- WASD or arrow keys: move the ship.
-- Enter a name and leave the room code blank to create a room.
-- Share the six-character room code; teammates type it into the join form.
-- The room creator starts the round once everyone has joined.
-- Collect crystals for +1 point each. Crystals respawn when collected.
-- Highest score after 60 seconds wins. Tied top scorers share the win.
-- The host can start a new round once the previous round ends.
-- Leave the room to disconnect. Host transfers to another remaining player.
+### API Endpoints
 
-## Architecture
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | `/` | Game interface |
+| POST | `/api/join` | Create or join room and select a spacecraft |
+| POST | `/api/ready` | Set player readiness |
+| POST | `/api/settings` | Host-only mode and duration settings |
+| POST | `/api/start` | Host-only shared countdown |
+| POST | `/api/input` | Movement, held laser fire, dash |
+| POST | `/api/leave` | Leave room |
+| GET | `/events` | Authenticated SSE game-state stream |
+| GET | `/health` | Service status |
+
+## Project Structure
 
 ```text
-Browser A (WebGL) ── POST /api/input ──┐
-Browser B (WebGL) ── POST /api/input ──┼── Node.js game server
-Browser C (WebGL) ── POST /api/input ──┘   authoritative game state
-        ▲                                  20 updates/second
-        └──────── SSE /events snapshots ─────┘
+Starfall_Arena/
+├── public/
+│   ├── index.html
+│   ├── style.css
+│   └── game.js
+├── tests/
+│   ├── mechanics.test.js
+│   └── server.test.js
+├── mechanics.js
+├── server.js
+├── package.json
+├── package-lock.json
+├── README.md
+├── SETUP_GUIDE.md
+├── TESTING.md
+└── .gitignore
 ```
 
-HTTP serves the page and receives input. SSE is a persistent one-way stream from the server to each client; together they form two-way communication. The client does not decide scores or crystal collection. The server normalizes diagonal movement, clamps positions to the arena, and handles scoring and the timer.
+`mechanics.js` implements combat, power-ups, scoring, team rules, dynamic events and match outcomes. `server.js` manages rooms, sessions, HTTP routes, SSE broadcasts and the simulation. The browser client is in `public/`.
 
-## Project files
-- `server.js` — HTTP routes, room management, authoritative simulation and SSE broadcasts
-- `public/index.html` — join screen, arena, leaderboard, round overlay
-- `public/style.css` — responsive dark space-themed UI
-- `public/game.js` — WebGL shaders and rendering, controls, SSE subscription and HTTP client
-- `package.json`, `package-lock.json` — project metadata and scripts
-- `tests/server.test.js` — automated server integration test
-- `SETUP_GUIDE.md` — installation, multiplayer, submission, and video instructions
-- `TESTING.md` — verification results and manual checklist
+## Verification
 
-## Testing
+Run:
+
 ```bash
 npm test
 ```
-See TESTING.md for coverage and the remaining device checks.
+
+The automated tests cover movement and dash cooldown, shield behavior, laser damage, respawning, team rules, collision penalties, multipliers, events, match-result preservation, and two-client integration. Manual browser and device verification is described in [TESTING.md](TESTING.md).
+
+## Laboratory Requirements
+
+| Requirement | Implementation or deliverable |
+| --- | --- |
+| WebGL or WebGL2 | Native WebGL 1.0 shaders, vertex buffers, draw calls, and animation loop |
+| Multiplayer connections | Node.js room and session management and SSE streams |
+| Multiplayer loop | Server-authoritative simulation with shared state broadcasts |
+| Video demonstration | Record actual group gameplay with all members present, or use a stand-in where permitted by the activity instruction |
+| Submission | Submit GitHub repository URL and video demo link to MOLE |
 
 ## Limitations
-Classroom prototype, not a production-hosted service. Rooms exist only while the server runs, use ephemeral session credentials, and are removed after players leave or time out. Restarting or redeploying the server loses rooms. Browser WebGL support, network connectivity, and firewall access are required. Remote play depends on deploying a single persistent Node.js service (not a static website). Avoid sharing a local server outside a trusted network; use HTTPS on public hosting. Keyboard controls are intended for laptop/desktop play.
+
+This is a laboratory prototype. Rooms, scores, and player sessions exist only in server memory and reset on restart. Players may join between rounds, not during an active match. Gameplay depends on network conditions and WebGL browser support. The application is intended to run on keyboard-equipped desktop and laptop devices.

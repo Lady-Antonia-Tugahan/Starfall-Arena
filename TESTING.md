@@ -1,25 +1,30 @@
-# Testing and verification
+# Testing and Verification
 
-## Automated checks performed
-- Node.js syntax validation: server.js and public/game.js passed.
-- Server integration test: passed using Node.js 24.
-- Test covers HTTP page delivery, WebGL source presence, invalid name/code rejection, creating and joining a shared room, two independent sessions receiving the same round/crystals, rejecting non-host start and invalid credentials, remote movement synchronization, crystal collection and scoring propagation, crystal respawn, and host transfer when leaving.
+## Automated verification
 
-To rerun: from the project root run `npm test`.
+Run `npm test` from the project root with Node.js 22 or newer.
 
-## Browser/device checks to perform before submission
-The execution environment lacked a usable Chromium binary, so interactive WebGL rendering and Mac/Windows device testing were not completed here. Do these once on the actual laptops (also test the online service if you deploy it).
+The 11 automated tests passed in the development environment: ten mechanics tests and one two-client server integration test. Coverage includes dash, ram, shield, laser damage, elimination, respawn, projectile collision, friendly-fire prevention, team total calculation, comet penalties, score multipliers, arena events, portal travel, comet bounce, frozen match results, authorized settings, readiness, countdown, late-join validation, shared movement and firing, and host reassignment.
 
-| Check | Expected result | Actual |
-| --- | --- | --- |
-| Open page on Mac + Windows | Join page appears with no WebGL error | |
-| Create room and join from 2+ devices | Same room code and all player names | |
-| Start round from host | All clients show the same running state | |
-| Move each ship | Other devices see movement | |
-| Collect crystal | Score increases and shared crystal list changes | |
-| Wait 60 seconds | All clients show matching winner or tie | |
-| Start next round | Timer and scores reset | |
-| Leave / host transfer | Player disappears and new host can start | |
-| Different networks (if deployed) | Each device joins actual HTTPS service and synchronizes | |
+JavaScript syntax checks and direct DOM identifier checks also passed. Interactive WebGL rendering was not tested in the development environment because its Chromium executable was unavailable.
 
-Record the real results and capture screenshots or the video on your own devices. No fabricated screenshots or demo are provided.
+## Manual verification before recording
+
+| Check | Expected result |
+| --- | --- |
+| Open on macOS and Windows | Lobby loads with WebGL available. |
+| Select different ships | Different cosmetic ship silhouettes appear. |
+| Join shared room | Both devices display the same player roster. |
+| Select Crystal Rush or Team Battle | Mode and duration are shared. Team Battle balances players between two teams. |
+| Ready and start | All players must be ready; shared 3-second countdown. |
+| Move and fire | WASD and arrows move; J fires in facing direction. Other clients see projectiles. |
+| Combat | Four unshielded laser hits eliminate a rival. Elimination adds 5 points. |
+| Respawn | Destroyed ship returns in 3 seconds with 100 HP. |
+| Team Battle | Teammates cannot damage or ram one another. Team scores update. |
+| Dash | Space activates a short dash; 4-second cooldown. |
+| Arena events | Bonus crystals, Nova crystal, and wormholes appear. |
+| Final rush | Double crystal points during last 15 seconds. |
+| Round completion | Matching result and replay readiness across devices. |
+| Cross-platform network | Actual Mac and Windows devices connect using same LAN or deployed URL. |
+
+Record the real gameplay for assessment. The test results above do not replace actual browser and device testing.
