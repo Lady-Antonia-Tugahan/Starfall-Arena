@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Starfall Arena</title><link rel="stylesheet" href="/style.css"><script src="/game.js" defer></script></head>
+<body>
+<header><div class="brand"><span class="logo">✦</span><div><h1>STARFALL <span>ARENA</span></h1><p>Real-time multiplayer</p></div></div><div id="connection" class="status"><i></i> Not connected</div></header>
+<main>
+<section id="entry" class="entry">
+<div class="intro"><div class="eyebrow">THE CRYSTAL FIELD</div><h2>Race for the stars.</h2><p>Pilot your scout through a glowing starfield, collect energy crystals, and outscore your teammates before time runs out.</p><div class="entry-feature"><span>✦</span> 60-second rounds <span>◈</span> 1–8 players</div></div>
+<form id="joinForm" class="join-card"><h2>Enter the arena</h2><label for="name">Player name</label><input id="name" maxlength="20" placeholder="Your name" required autocomplete="off"><label for="code">Room code <small>(leave blank to create)</small></label><input id="code" maxlength="6" placeholder="e.g. A1B2C3" autocomplete="off"><button type="submit" id="joinButton">Enter arena <span>→</span></button><p id="joinError" role="alert" class="error"></p><p class="note">Create a room, then share its code with your group.</p></form>
+</section>
+<section id="play" hidden>
+<div class="game-top"><div><span class="eyebrow">ROOM</span><div class="room-line"><strong id="roomCode">------</strong><button id="copy" class="secondary">Copy code</button></div></div><div class="clock"><span class="eyebrow">TIME LEFT</span><strong id="timer">01:00</strong></div><div class="right"><span class="eyebrow">YOUR SCORE</span><strong id="myScore">0</strong></div></div>
+<div class="game-layout">
+<div class="stage"><div class="arena"><canvas id="field" width="960" height="600" aria-label="WebGL game arena"></canvas><div id="labels"></div><div id="overlay" class="overlay"><div class="overlay-card"><div class="eyebrow" id="phaseTag">LOBBY</div><h2 id="phaseTitle">Awaiting pilots</h2><p id="phaseText"></p><button id="start">Start round</button></div></div></div><div class="controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> Move</span><span class="gem-key">◆ Collect crystals</span><span id="renderer">WebGL</span></div></div>
+<aside><div class="side-head"><h2>Leaderboard</h2><span id="count">0/8</span></div><ol id="leaderboard"></ol><div class="mission"><strong>Mission</strong><p>Collect the most crystals in 60 seconds. Each crystal adds 1 point.</p></div><button class="secondary leave" id="leave">Leave room</button><p id="playError" role="alert" class="error"></p></aside>
+</div></section>
+</main><footer><span>STARFALL ARENA</span><span>LAB 4 · WEBGL · MULTIPLAYER LOOP</span></footer>
+</body></html>
