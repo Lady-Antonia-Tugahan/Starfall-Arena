@@ -1,6 +1,10 @@
 # Starfall Arena: Galactic Showdown
 
 Laboratory 4 — In-Browser Graphics and Multiplayer Loop
+### Members: 
+   Kylle Gabrielle Lemery
+   Jove Mariel Tomaroy
+   Lady Antonia Tugahan
 
 ## Overview
 
@@ -47,10 +51,6 @@ The host can choose a round duration of 60, 90, or 120 seconds. All players must
 | Space | Dash |
 | Enter | Open and focus in-game chat |
 | Escape | Close chat or leaderboard |
-
-## Responsive Game Interface
-
-The game view automatically fits the available browser viewport while preserving the 960 × 600 logical game-world aspect ratio. This prevents stretching and maintains the same field of view across different screen resolutions. The arena occupies the central space; the timer, points, team scores, health and ability cooldowns remain in compact top and bottom bars. The optional leaderboard and chat drawers can be opened or closed independently of the game loop. The Full screen button uses the browser Fullscreen API where supported.
 
 ## Room Chat
 
@@ -182,16 +182,6 @@ npm test
 ```
 
 The automated tests cover movement and dash cooldown, shield behavior, laser damage, respawning, team rules, collision penalties, multipliers, events, match-result preservation, two-client integration, live chat, authentication, isolation between rooms, and rate limiting. Manual browser and device verification is described in [TESTING.md](TESTING.md).
-
-## Laboratory Requirements
-
-| Requirement | Implementation or deliverable |
-| --- | --- |
-| WebGL or WebGL2 | Native WebGL 1.0 shaders, vertex buffers, draw calls, and animation loop |
-| Multiplayer connections | Node.js room and session management and SSE streams |
-| Multiplayer loop | Server-authoritative simulation with shared state broadcasts |
-| Video demonstration | Record actual group gameplay with all members present, or use a stand-in where permitted by the activity instruction |
-| Submission | Submit GitHub repository URL and video demo link to MOLE |
 
 ## Limitations
 
