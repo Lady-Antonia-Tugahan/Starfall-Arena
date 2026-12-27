@@ -21,6 +21,7 @@ else try {
 if(rendererError){$('joinError').textContent=rendererError;$('joinButton').disabled=true;}
 
 let session=null,state=null,stream=null,connected=false,heartbeat=null,requestBusy=false,lastInput='',lastSent=0,dashQueued=false;
+let chatHistory=[],chatInitialized=false,unreadCount=0;
 const keys=new Set(), display=new Map(), nameLabels=new Map();
 const stars=Array.from({length:100},(_,i)=>({x:(i*137.391+57)%960,y:(i*89.223+29)%600,r:i%5===0?1.4:.7,a:.12+(i%7)*.05}));
 let verts=[];
@@ -65,14 +66,40 @@ function draw(t){
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,verts.length/6);
 }
 requestAnimationFrame(draw);
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();rendererError='Graphics context lost. Reload and rejoin.';$('playError').textContent=rendererError;});
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();rendererError='Graphics context lost. Reload and rejoin.';showPlayError(rendererError);});
 async function api(route,data){const r=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const b=await r.json();if(!r.ok){const e=Error(b.error||'Request failed');e.status=r.status;throw e;}return b;}
 function auth(data={}){return {code:session.code,id:session.id,token:session.token,...data};}
-function status(ok,label){if(connected===ok&&$('connection').textContent.trim()===label)return;connected=ok;$('connection').classList.toggle('online',ok);$('connection').innerHTML='<i></i> '+label;}
+function status(ok,label){if(connected===ok&&$('connection').textContent.trim()===label)return;connected=ok;$('connection').classList.toggle('online',ok);$('connection').innerHTML='<i></i> '+label;$('miniStatus').classList.toggle('online',ok);$('miniStatus').textContent=ok?'Live':label;}
+function showPlayError(message=''){const error=$('playError');error.textContent=message;error.hidden=!message;}
+function stopControls(){keys.clear();dashQueued=false;sendInput();}
+function closeDrawers(focus=false){$('detailsPanel').hidden=true;$('chatPanel').hidden=true;$('detailsToggle').setAttribute('aria-expanded','false');$('chatToggle').setAttribute('aria-expanded','false');if(focus)canvas.focus({preventScroll:true});}
+function updateUnread(){$('unread').hidden=!unreadCount;$('unread').textContent=unreadCount>99?'99+':String(unreadCount);}
+function openChat(){closeDrawers();$('chatPanel').hidden=false;$('chatToggle').setAttribute('aria-expanded','true');unreadCount=0;updateUnread();$('chatLog').scrollTop=$('chatLog').scrollHeight;stopControls();$('chatInput').focus();}
+function renderChat(messages){
+  const previous=new Set(chatHistory.map(m=>m.id));
+  if(chatInitialized&&$('chatPanel').hidden){unreadCount+=messages.filter(m=>!previous.has(m.id)&&m.playerId!==session?.id).length;updateUnread();}
+  chatInitialized=true;chatHistory=messages;
+  const log=$('chatLog'),atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<45,oldTop=log.scrollTop;
+  if(!messages.length){const empty=document.createElement('p');empty.className='chat-empty';empty.textContent='No messages yet. Say hello!';log.replaceChildren(empty);return;}
+  log.replaceChildren(...messages.map(m=>{const item=document.createElement('div');item.className='chat-message'+(m.playerId===session?.id?' mine':'');const meta=document.createElement('div');meta.className='chat-meta';const name=document.createElement('strong');name.textContent=m.name+(m.playerId===session?.id?' (you)':'');name.style.color=m.color;const time=document.createElement('time');time.textContent=new Date(m.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});const text=document.createElement('p');text.textContent=m.text;meta.append(name,time);item.append(meta,text);return item;}));
+  log.scrollTop=atBottom?log.scrollHeight:oldTop;
+}
+$('chatToggle').addEventListener('click',()=>{$('chatPanel').hidden?openChat():closeDrawers(true);});
+$('chatClose').addEventListener('click',()=>closeDrawers(true));
+$('detailsToggle').addEventListener('click',()=>{const open=$('detailsPanel').hidden;closeDrawers(!open);if(open){$('detailsPanel').hidden=false;$('detailsToggle').setAttribute('aria-expanded','true');}});
+$('detailsClose').addEventListener('click',()=>closeDrawers(true));
+$('chatInput').addEventListener('focus',stopControls);
+$('chatForm').addEventListener('submit',async e=>{e.preventDefault();if(!session)return;const text=$('chatInput').value.trim();if(!text)return;$('chatSend').disabled=true;$('chatError').textContent='';try{await api('/api/chat',auth({text}));$('chatInput').value='';$('chatLog').scrollTop=$('chatLog').scrollHeight;}catch(err){$('chatError').textContent=err.message;}finally{$('chatSend').disabled=false;$('chatInput').focus();}});
+function fullElement(){return document.fullscreenElement||document.webkitFullscreenElement;}
+async function toggleFullscreen(){try{if(fullElement()){if(document.exitFullscreen)await document.exitFullscreen();else document.webkitExitFullscreen?.();}else{const p=$('play');if(p.requestFullscreen)await p.requestFullscreen();else if(p.webkitRequestFullscreen)p.webkitRequestFullscreen();else showPlayError('Use your browser’s full-screen option.');}}catch{showPlayError('Full screen unavailable. Use your browser’s full-screen option.');}}
+$('fullscreen').addEventListener('click',toggleFullscreen);
+function fullscreenLabel(){$('fullscreen').textContent=fullElement()?'Exit full screen':'Full screen';}
+document.addEventListener('fullscreenchange',fullscreenLabel);document.addEventListener('webkitfullscreenchange',fullscreenLabel);
+function typing(e){return !!e.target?.closest?.('input,textarea,select,[contenteditable=true]');}
 const events={shower:'Crystal shower — bonus crystals in the arena',jackpot:'Nova crystal — worth 10 points',wormhole:'Wormholes open — enter a portal to teleport'};
 let lastUI='',settingsKey='';
 function update(s){
-  if(state?.phase!==s.phase)display.clear();state=s;const me=s.players.find(p=>p.id===session.id);if(!me)return;
+  if(state?.phase!==s.phase){display.clear();if(s.phase==='running'&&!$('detailsPanel').hidden)closeDrawers();}state=s;const me=s.players.find(p=>p.id===session.id);if(!me)return;
   const ids=new Set(s.players.map(p=>p.id));for(const [id,l] of nameLabels)if(!ids.has(id)){l.remove();nameLabels.delete(id);display.delete(id);}
   for(const p of s.players){if(!nameLabels.has(p.id)){const l=document.createElement('div');l.className='player-label';$('labels').append(l);nameLabels.set(p.id,l);}const l=nameLabels.get(p.id);l.textContent=p.name+(p.id===session.id?' (you)':'');l.style.color=p.color;}
   const sec=Math.ceil(s.remaining/1000);$('timer').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
@@ -84,7 +111,7 @@ function update(s){
   $('respawnOverlay').hidden=!(s.phase==='running'&&me.hp===0);$('respawnText').textContent='Respawning in '+Math.ceil(me.respawn/1000)+'s';
   for(const key of ['kills','deaths','crystals','ramPoints'])$(key).textContent=me[key];$('accuracy').textContent=(me.shots?Math.round(me.hits/me.shots*100):0)+'%';
   const eventKey=(s.feed||[]).map(e=>e.id).join(',');if($('feed').dataset.key!==eventKey){$('feed').dataset.key=eventKey;$('feed').replaceChildren(...(s.feed?.length?s.feed.map(e=>Object.assign(document.createElement('p'),{textContent:e.text})):[Object.assign(document.createElement('p'),{textContent:'No events yet.'})]));}
-  const sorted=[...s.players].sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));const uiKey=JSON.stringify([s.phase,s.host,s.mode,sorted.map(p=>[p.id,p.name,p.score,p.ready,p.team,p.kills])]);
+  const sorted=[...s.players].sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));$('leaderPeek').textContent=['lobby','finished'].includes(s.phase)?s.players.filter(p=>p.ready).length+'/'+s.players.length+' ready':('Lead: '+(sorted[0]?.name||'—')+' '+(sorted[0]?.score||0));const uiKey=JSON.stringify([s.phase,s.host,s.mode,sorted.map(p=>[p.id,p.name,p.score,p.ready,p.team,p.kills])]);
   if(lastUI!==uiKey){lastUI=uiKey;$('count').textContent=s.players.length+'/8';$('leaderboard').replaceChildren(...sorted.map(p=>{const li=document.createElement('li');li.className='pilot';const dot=document.createElement('span');dot.className='dot';dot.style.background=p.color;const name=document.createElement('span');name.className='pilot-name';name.textContent=p.name+(p.id===session.id?' (you)':'')+(p.id===s.host?' ★':'');const sub=document.createElement('small');sub.textContent=['lobby','finished'].includes(s.phase)?(p.ready?'Ready':'Not ready'):(p.team?p.team.toUpperCase()+' · ':'')+p.kills+' eliminations';if(p.ready)sub.className='pilot-ready';name.append(sub);const score=document.createElement('strong');score.textContent=p.score;li.append(dot,name,score);return li;}));}
   const waiting=['lobby','finished'].includes(s.phase),host=s.host===session.id;
   $('overlay').hidden=s.phase==='running';$('settings').hidden=!(waiting&&host);$('lobbyActions').hidden=!waiting;$('start').hidden=!host;$('start').disabled=!s.players.every(p=>p.ready)||(s.mode==='team'&&s.players.length<2);$('ready').textContent=me.ready?'Unready':'Ready';
@@ -93,16 +120,25 @@ function update(s){
   if(s.phase==='countdown'){$('phaseTag').textContent='LAUNCHING';$('phaseTitle').textContent=String(s.countdown||1);$('phaseText').textContent='Get ready to fly.';}
   if(s.phase==='finished'){$('phaseTag').textContent='ROUND COMPLETE';const result=s.result;if(result?.mode==='team'){const [b,r]=result.teams;$('phaseTitle').textContent=result.winners.length===2?'Tie game!':result.winners[0]+' team wins!';$('phaseText').textContent='Blue '+b.score+' · Red '+r.score+' points. Ready up to play again.';}else{const winners=result?.winners||[];$('phaseTitle').textContent=winners.length===1?winners[0]+' wins!':'Tie game!';$('phaseText').textContent=winners.join(', ')+' · '+(result?.rankings[0]?.score||0)+' points. Ready up to play again.';}$('start').textContent='Play again';}
 }
-function connect(){stream=new EventSource('/events?'+new URLSearchParams(auth()));stream.onopen=()=>status(true,'Live connection');stream.onmessage=e=>{status(true,'Live connection');update(JSON.parse(e.data));};stream.onerror=()=>status(false,'Reconnecting…');heartbeat=setInterval(sendInput,100);}
-$('joinForm').addEventListener('submit',async e=>{e.preventDefault();$('joinError').textContent='';$('joinButton').disabled=true;try{const shape=document.querySelector('input[name="shape"]:checked').value;session=await api('/api/join',{name:$('name').value,code:$('code').value,shape});$('roomCode').textContent=session.code;$('entry').hidden=true;$('play').hidden=false;lastUI='';settingsKey='';update(session.state);connect();}catch(e){$('joinError').textContent=e.message;}finally{$('joinButton').disabled=!!rendererError;}});
+function connect(){const current=session;stream=new EventSource('/events?'+new URLSearchParams(auth()));stream.onopen=()=>{if(session===current)status(true,'Live connection');};stream.onmessage=e=>{if(session===current){status(true,'Live connection');update(JSON.parse(e.data));}};stream.addEventListener('chat',e=>{if(session===current)renderChat(JSON.parse(e.data));});stream.onerror=()=>{if(session===current)status(false,'Reconnecting…');};heartbeat=setInterval(sendInput,100);}
+$('joinForm').addEventListener('submit',async e=>{e.preventDefault();$('joinError').textContent='';$('joinButton').disabled=true;try{const shape=document.querySelector('input[name="shape"]:checked').value;session=await api('/api/join',{name:$('name').value,code:$('code').value,shape});$('roomCode').textContent=session.code;$('entry').hidden=true;$('play').hidden=false;document.body.classList.add('playing');chatHistory=[];chatInitialized=false;unreadCount=0;updateUnread();closeDrawers();$('copy').textContent=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'Copy code':'Invite';lastUI='';settingsKey='';update(session.state);connect();}catch(e){$('joinError').textContent=e.message;}finally{$('joinButton').disabled=!!rendererError;}});
+const inviteCode=new URLSearchParams(location.search).get('room');if(inviteCode&&/^[A-F0-9]{6}$/i.test(inviteCode))$('code').value=inviteCode.toUpperCase();
 const valid=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','j']);
 function vector(){return {dx:Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),dy:Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup')),shoot:keys.has('j')};}
 async function sendInput(){if(!session||requestBusy)return;const v=vector(),sig=v.dx+','+v.dy+','+v.shoot,now=Date.now();if(!dashQueued&&sig===lastInput&&now-lastSent<700)return;const current=session;requestBusy=true;lastInput=sig;lastSent=now;const dash=dashQueued;dashQueued=false;try{await api('/api/input',auth({...v,dash}));}catch(e){if(current===session){if(e.status===401)reset('Session expired. Please join again.');else status(false,'Reconnecting…');}}finally{requestBusy=false;}}
-window.addEventListener('keydown',e=>{if(!session||state?.phase!=='running')return;if(e.code==='Space'){e.preventDefault();if(!e.repeat){dashQueued=true;sendInput();}return;}const k=e.key.toLowerCase();if(valid.has(k)){e.preventDefault();keys.add(k);sendInput();}});
+window.addEventListener('keydown',e=>{
+  if(!session)return;
+  if(e.key==='Escape'&&(!$('chatPanel').hidden||!$('detailsPanel').hidden)){e.preventDefault();closeDrawers(true);return;}
+  if(typing(e))return;
+  if(e.key==='Enter'&&(state?.phase==='running'||!e.target?.closest?.('button'))){e.preventDefault();openChat();return;}
+  if(state?.phase!=='running')return;
+  if(e.code==='Space'){e.preventDefault();if(!e.repeat){dashQueued=true;sendInput();}return;}
+  const k=e.key.toLowerCase();if(valid.has(k)){e.preventDefault();keys.add(k);sendInput();}
+});
 window.addEventListener('keyup',e=>{if(valid.has(e.key.toLowerCase())){keys.delete(e.key.toLowerCase());sendInput();}});
 window.addEventListener('blur',()=>{keys.clear();dashQueued=false;sendInput();});document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();dashQueued=false;sendInput();}});
-async function action(route,data={}){if(!session)return;$('playError').textContent='';try{await api(route,auth(data));}catch(e){$('playError').textContent=e.message;}}
+async function action(route,data={}){if(!session)return;showPlayError();try{await api(route,auth(data));}catch(e){showPlayError(e.message);}}
 $('ready').addEventListener('click',()=>action('/api/ready',{ready:!state.players.find(p=>p.id===session.id).ready}));$('saveSettings').addEventListener('click',()=>action('/api/settings',{mode:$('mode').value,duration:Number($('duration').value)}));$('start').addEventListener('click',()=>action('/api/start'));
-$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(session.code);$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy code',1200);}catch{$('copy').textContent='Select code manually';}});
-function reset(msg=''){if(stream)stream.close();clearInterval(heartbeat);stream=null;session=null;state=null;dashQueued=false;keys.clear();display.clear();nameLabels.clear();$('labels').replaceChildren();lastInput='';lastSent=0;$('play').hidden=true;$('entry').hidden=false;$('joinError').textContent=msg;$('playError').textContent='';status(false,'Not connected');}
+$('copy').addEventListener('click',async()=>{if(!session)return;const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);const invite=location.origin+'/?room='+encodeURIComponent(session.code);try{await navigator.clipboard.writeText(local?session.code:invite);$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent=local?'Copy code':'Invite',1200);}catch{showPlayError('Copy the visible room code manually and share the server URL.');}});
+function reset(msg=''){if(stream)stream.close();clearInterval(heartbeat);stream=null;session=null;state=null;dashQueued=false;keys.clear();display.clear();nameLabels.clear();$('labels').replaceChildren();lastInput='';lastSent=0;$('play').hidden=true;$('entry').hidden=false;document.body.classList.remove('playing');closeDrawers();chatHistory=[];chatInitialized=false;unreadCount=0;updateUnread();$('chatInput').value='';$('chatError').textContent='';$('joinError').textContent=msg;showPlayError();status(false,'Not connected');if(fullElement())toggleFullscreen();}
 $('leave').addEventListener('click',async()=>{if(session){const data=auth();reset();try{await api('/api/leave',data);}catch{}}});window.addEventListener('pagehide',()=>{if(session)navigator.sendBeacon('/api/leave',new Blob([JSON.stringify(auth())],{type:'application/json'}));});

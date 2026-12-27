@@ -1,13 +1,13 @@
-# Galactic Showdown Setup Guide
+# Starfall Arena Online Setup Guide
 
 ## Upgrade an existing Starfall Arena GitHub project
 
 1. Stop any currently running local game server with Control+C.
-2. Download the Galactic Showdown ZIP and extract it into Downloads.
+2. Download the Starfall Arena Online ZIP and extract it into Downloads.
 3. In Terminal on macOS, merge the upgraded folder into the existing project. The ZIP contains no .git directory, so the existing Git connection is preserved.
 
    ```bash
-   ditto ~/Downloads/Starfall_Arena_Galactic_Showdown ~/Downloads/Starfall_Arena
+   ditto ~/Downloads/Starfall_Arena_Online ~/Downloads/Starfall_Arena
    cd ~/Downloads/Starfall_Arena
    npm test
    npm start
@@ -32,7 +32,16 @@ Open http://localhost:3000 in Chrome or Edge. No npm package installation is nee
 
 For same-Wi-Fi play, share the host's LAN URL displayed in Terminal. On Mac use `ipconfig getifaddr en0` to find the Wi-Fi IP; Windows hosts use `ipconfig`. Keep the host server awake; use the host's IP, not localhost, on other devices. Check trusted-network firewall rules if the URL is unreachable. If the Wi-Fi isolates clients, use a personal hotspot or an online service.
 
-For online play, connect your GitHub repository to a Render Web Service. Runtime Node, build command npm ci, start command npm start, root directory repository root, one instance. The application reads PORT automatically. Use the same HTTPS service URL and room code on all devices. On free services, allow time for the instance to wake before the demonstration.
+For online play, complete the GitHub push below, then deploy exactly one shared web service:
+
+1. If you already created a Render Web Service for Starfall Arena, open it and wait for the latest main branch deployment. Do not create a duplicate.
+2. Otherwise, open https://render.com/deploy?repo=https://github.com/Lady-Antonia-Tugahan/Starfall-Arena after pushing. Sign in with GitHub and approve access to this repository if needed. Review the Blueprint and confirm the free plan. The included render.yaml configures Node.js, Singapore, npm ci, npm start, and /health.
+3. If the shortcut is unavailable, choose New > Web Service. Connect the Starfall-Arena repository, select main, choose Node, Singapore, Free (if offered), blank root directory, build npm ci, start npm start, health check /health.
+4. Wait for successful deployment and open the actual HTTPS URL displayed by Render. Append /health to the URL to verify that the response reports version 4.0.0.
+5. Create a room on that online URL, click Invite, and share the link to your group. Everyone must use the same deployed service and room code; they do not need to install Node.js or create hosting accounts.
+6. Test with a friend on another network before recording. Free hosting may sleep after inactivity: wake it by visiting the URL before your demonstration.
+
+The application reads PORT automatically. A server restart clears the rooms and chat. Share room codes only with intended teammates. Official guide: https://render.com/docs/deploy-to-render.
 
 ## Play the game
 
@@ -45,6 +54,7 @@ For online play, connect your GitHub repository to a Render Web Service. Runtime
 7. Watch the arena event banner for crystal showers, the Nova crystal and teleporting wormholes. During the final 15 seconds, crystal points double.
 8. A destroyed ship respawns after three seconds. Players can continue scoring. Highest individual or team score wins.
 9. After the round, ready up and play again.
+10. Use Full screen to maximize the game. Use Leaderboard to expand details. Press Enter or Chat to talk with your room; press Escape or Close to return to controls.
 
 ## Push to GitHub
 
@@ -53,7 +63,7 @@ After verifying the game, stop the server and run in the existing Git repository
 ```bash
 git status
 git add .
-git commit -m "Upgrade Starfall Arena to Galactic Showdown"
+git commit -m "Add responsive full-screen gameplay and online room chat"
 git push origin main
 ```
 

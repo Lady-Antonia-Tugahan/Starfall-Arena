@@ -6,7 +6,7 @@ Laboratory 4 — In-Browser Graphics and Multiplayer Loop
 
 Starfall Arena: Galactic Showdown is a real-time multiplayer browser game in which pilots compete for crystals and points, fight rival spacecraft, and react to changing arena conditions. Players can compete individually in Crystal Rush or cooperate in Team Battle. Each room accommodates up to eight players using a WebGL-enabled desktop browser.
 
-The application demonstrates in-browser graphics rendering, a client-server architecture, and a server-authoritative multiplayer game loop. It uses native WebGL 1.0 and a Node.js HTTP server. No third-party npm packages or database are required.
+The application demonstrates in-browser graphics rendering, a client-server architecture, and a server-authoritative multiplayer game loop. Version 4 adds a responsive full-viewport game layout, optional fullscreen mode, and live room chat for local and internet-based multiplayer. It uses native WebGL 1.0 and a Node.js HTTP server. No third-party npm packages or database are required.
 
 ## Game Modes
 
@@ -45,6 +45,16 @@ The host can choose a round duration of 60, 90, or 120 seconds. All players must
 | D / Right Arrow | Move right |
 | J | Hold to fire lasers |
 | Space | Dash |
+| Enter | Open and focus in-game chat |
+| Escape | Close chat or leaderboard |
+
+## Responsive Game Interface
+
+The game view automatically fits the available browser viewport while preserving the 960 × 600 logical game-world aspect ratio. This prevents stretching and maintains the same field of view across different screen resolutions. The arena occupies the central space; the timer, points, team scores, health and ability cooldowns remain in compact top and bottom bars. The optional leaderboard and chat drawers can be opened or closed independently of the game loop. The Full screen button uses the browser Fullscreen API where supported.
+
+## Room Chat
+
+Players can send and receive live text messages while waiting in the lobby, playing, or viewing round results. The chat opens using the Chat button or Enter key. Movement and firing inputs are cleared while typing to prevent accidental actions. Messages are limited to 200 characters with per-player rate limiting and a rolling history of the most recent 40 messages per room. Chat is carried over a named SSE event separate from the game snapshots. Messages are rendered as text rather than HTML and are not persisted after the room or server is closed. The room code grants access to the room; this is not end-to-end encrypted or account-based private communication.
 
 ## Installation and Gameplay
 
@@ -74,18 +84,25 @@ For example, if the host IP is 192.168.1.25, other players open `http://192.168.
 
 ### Online Multiplayer
 
-Deploy the GitHub repository to a Node.js web service supporting persistent SSE connections, such as Render. Use the following settings:
+Deploy one shared Node.js Web Service on Render. The repository includes a `render.yaml` Blueprint that configures a free Singapore service. After pushing the latest code to GitHub, the project owner can open [Deploy this repository on Render](https://render.com/deploy?repo=https://github.com/Lady-Antonia-Tugahan/Starfall-Arena), sign in and review the deployment. If a Render service already exists, update that service instead of creating a duplicate.
+
+Alternatively, create a Web Service manually using the following settings:
 
 | Setting | Value |
 | --- | --- |
 | Runtime | Node.js |
+| Region | Singapore |
+| Instance | Free for classroom testing, if available |
+| Health check | /health |
 | Root directory | Repository root |
 | Build command | `npm ci` |
 | Start command | `npm start` |
 | Host | `0.0.0.0` |
 | Port | Platform's PORT environment variable (3000 locally) |
 
-Use a single service instance. Everyone must visit the same deployed URL. GitHub Pages alone cannot execute the server.
+Use a single service instance. Everyone must visit the same deployed HTTPS URL. The host can create a room, click Invite to copy a URL containing its room code, and send that URL to teammates. Different networks and operating systems are supported when their browsers connect to the same service. No teammate needs Node.js or a Render account. Free instances may sleep after inactivity, and room data is lost when the server restarts. GitHub Pages alone cannot execute the server.
+
+Official deployment documentation: [Render Web Services](https://render.com/docs/web-services), [Deploy to Render](https://render.com/docs/deploy-to-render), and [Free instance limitations](https://render.com/docs/free).
 
 ## Technology Stack
 
@@ -128,6 +145,7 @@ The Node.js server updates the game at a target rate of 20 Hz (every 50 millisec
 | POST | `/api/start` | Host-only shared countdown |
 | POST | `/api/input` | Movement, held laser fire, dash |
 | POST | `/api/leave` | Leave room |
+| POST | `/api/chat` | Send an authenticated room message |
 | GET | `/events` | Authenticated SSE game-state stream |
 | GET | `/health` | Service status |
 
@@ -146,6 +164,7 @@ Starfall_Arena/
 ├── server.js
 ├── package.json
 ├── package-lock.json
+├── render.yaml
 ├── README.md
 ├── SETUP_GUIDE.md
 ├── TESTING.md
@@ -162,7 +181,7 @@ Run:
 npm test
 ```
 
-The automated tests cover movement and dash cooldown, shield behavior, laser damage, respawning, team rules, collision penalties, multipliers, events, match-result preservation, and two-client integration. Manual browser and device verification is described in [TESTING.md](TESTING.md).
+The automated tests cover movement and dash cooldown, shield behavior, laser damage, respawning, team rules, collision penalties, multipliers, events, match-result preservation, two-client integration, live chat, authentication, isolation between rooms, and rate limiting. Manual browser and device verification is described in [TESTING.md](TESTING.md).
 
 ## Laboratory Requirements
 
@@ -176,4 +195,4 @@ The automated tests cover movement and dash cooldown, shield behavior, laser dam
 
 ## Limitations
 
-This is a laboratory prototype. Rooms, scores, and player sessions exist only in server memory and reset on restart. Players may join between rounds, not during an active match. Gameplay depends on network conditions and WebGL browser support. The application is intended to run on keyboard-equipped desktop and laptop devices.
+This is a laboratory prototype. Rooms, scores, and player sessions exist only in server memory and reset on restart. Players may join between rounds, not during an active match. Gameplay depends on network conditions and WebGL browser support. The application is intended to run on keyboard-equipped desktop and laptop devices. Chat history is ephemeral and the code does not include moderation accounts or persistent messages.

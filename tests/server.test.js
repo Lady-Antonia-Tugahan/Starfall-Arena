@@ -39,3 +39,36 @@ test('two clients share authenticated ready-up, team settings, countdown, moveme
  const next=await getState(b);assert.equal(next.host,b.id);assert.equal(next.players.length,1);
  await post('/api/leave',auth(b));
 });
+
+async function openChat(s){
+ const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),5000);
+ try{
+  const r=await fetch(base+'/events?'+new URLSearchParams(auth(s)),{signal:ctl.signal});assert.equal(r.status,200);
+  const reader=r.body.getReader(),decoder=new TextDecoder();let buf='';
+  return {close(){clearTimeout(timeout);ctl.abort();},async next(){
+    while(true){let i;while((i=buf.indexOf('\n\n'))>=0){const msg=buf.slice(0,i);buf=buf.slice(i+2);if(msg.startsWith('event: chat\ndata: '))return JSON.parse(msg.slice('event: chat\ndata: '.length));}
+      const {value,done}=await reader.read();if(done)throw Error('Stream closed');buf+=decoder.decode(value,{stream:true});
+    }
+  }};
+ }catch(e){clearTimeout(timeout);ctl.abort();throw e;}
+}
+test('room chat is live, authenticated, isolated, and rate limited',async()=>{
+ const a=(await post('/api/join',{name:'Lady'})).body;
+ const b=(await post('/api/join',{name:'Remote teammate',code:a.code})).body;
+ const c=(await post('/api/join',{name:'Separate room'})).body;
+ assert.notEqual(a.code,c.code);
+ const live=await openChat(b),outside=await openChat(c);
+ try{
+  assert.deepEqual(await live.next(),[]);assert.deepEqual(await outside.next(),[]);
+  assert.equal((await post('/api/chat',auth(a,{text:'hello',token:'wrong'}))).status,401);
+  assert.equal((await post('/api/chat',auth(a,{text:'   '}))).status,400);
+  assert.equal((await post('/api/chat',auth(a,{text:'x'.repeat(201)}))).status,400);
+  const text='Hello teammate! <b>plain text</b>';
+  assert.equal((await post('/api/chat',auth(a,{text}))).status,200);
+  const messages=await live.next();assert.equal(messages.length,1);assert.equal(messages[0].text,text);assert.equal(messages[0].name,'Lady');assert.ok(!('token' in messages[0]));
+  assert.equal((await post('/api/chat',auth(a,{text:'spam'}))).status,429);
+  const reconnect=await openChat(a);try{assert.deepEqual(await reconnect.next(),messages);}finally{reconnect.close();}
+  assert.equal((await post('/api/chat',auth(c,{text:'Other room'}))).status,200);
+  const other=await outside.next();assert.equal(other.length,1);assert.equal(other[0].text,'Other room');
+ }finally{live.close();outside.close();await post('/api/leave',auth(a));await post('/api/leave',auth(b));await post('/api/leave',auth(c));}
+});

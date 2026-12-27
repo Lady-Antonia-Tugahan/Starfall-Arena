@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: starfall-arena
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit
