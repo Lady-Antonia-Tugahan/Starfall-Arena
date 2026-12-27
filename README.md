@@ -1,10 +1,10 @@
 # Starfall Arena: Galactic Showdown
 
 Laboratory 4 — In-Browser Graphics and Multiplayer Loop
-### Members: 
-   Kylle Gabrielle Lemery
-   Jove Mariel Tomaroy
-   Lady Antonia Tugahan
+##### Group Members: 
+      Kylle Gabrielle Lemery
+      Jove Mariel Tomaroy
+      Lady Antonia Tugahan
 
 ## Overview
 
